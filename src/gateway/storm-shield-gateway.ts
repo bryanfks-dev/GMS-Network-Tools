@@ -7,16 +7,19 @@ export class StormShieldGateway extends PlaywrightGateway {
     url,
     driver,
     headless = false,
+    windowLayout,
   }: {
     url: string;
     driver: PlaywrightDriver;
     headless?: boolean;
+    windowLayout?: WindowLayout;
   }): Promise<Page> {
     return await this.openPage({
       url,
       driver,
       headless,
       ignoreHTTPSErrors: true,
+      windowLayout,
     });
   }
 

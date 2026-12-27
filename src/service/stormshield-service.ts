@@ -8,12 +8,13 @@ export class StormshieldService {
     private readonly stormShieldGateway = new StormShieldGateway(),
   ) {}
 
-  async open(uid: string) {
+  async open(uid: string, opts?: { windowLayout?: WindowLayout }) {
     const stormshield = this.resolveStormshield(uid);
 
     await this.stormShieldGateway.open({
       url: stormshield.props.ip,
       driver: config.Playwright.Driver,
+      windowLayout: opts?.windowLayout,
     });
 
     await this.stormShieldGateway.waitForLoginPage();
@@ -24,6 +25,8 @@ export class StormshieldService {
 
     await this.stormShieldGateway.waitForHomePage();
     await this.stormShieldGateway.goToInterfacePage();
+
+    await this.stormShieldGateway.bringToFront();
   }
 
   private resolveStormshield(uid: string) {

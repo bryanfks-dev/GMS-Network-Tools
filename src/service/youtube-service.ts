@@ -8,14 +8,17 @@ export class YoutubeService {
     private readonly youtubeGateway = new YoutubeGateway(),
   ) {}
 
-  async open(uid: string) {
+  async open(uid: string, opts?: { windowLayout?: WindowLayout }) {
     const youtube = this.resolveYoutube(uid);
 
     await this.youtubeGateway.open({
       url: youtube.props.channel.url,
       driver: config.Playwright.Driver,
+      windowLayout: opts?.windowLayout,
     });
     await this.youtubeGateway.openLivestreamTab();
+
+    await this.youtubeGateway.bringToFront();
   }
 
   async close() {

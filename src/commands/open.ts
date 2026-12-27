@@ -7,8 +7,12 @@ export const openCommand: CommandDefinition = {
   requiresAlias: true,
   execute: async ({ stormshieldService, youtubeService }, alias) => {
     await Promise.all([
-      await stormshieldService.open(alias!),
-      await youtubeService.open(alias!),
+      stormshieldService.open(alias!, {
+        windowLayout: { xRatio: 0, widthRatio: 0.7, heightRatio: 1 },
+      }),
+      youtubeService.open(alias!, {
+        windowLayout: { xRatio: 0.7, widthRatio: 0.3, heightRatio: 1 },
+      }),
     ]);
   },
 };
