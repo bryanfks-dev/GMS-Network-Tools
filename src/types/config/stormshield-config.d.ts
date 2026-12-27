@@ -1,0 +1,3 @@
+interface StormshieldConfig {
+  Timeout: string;
+}
