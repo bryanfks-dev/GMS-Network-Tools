@@ -1,0 +1,9 @@
+[
+  {
+    "uid": "site-a",
+    "$name": "Site A",
+    "channel": {
+      "url": "https://www.youtube.com/@YourChannel",
+    },
+  },
+]

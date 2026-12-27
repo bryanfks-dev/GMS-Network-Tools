@@ -1,0 +1,8 @@
+[
+  {
+    "uid": "site-a",
+    "$name": "Site A",
+    "ssid": "Your-WiFi-SSID",
+    "password": "your-wifi-password",
+  },
+]

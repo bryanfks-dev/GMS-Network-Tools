@@ -1,0 +1,10 @@
+[
+  {
+    "uid": "site-a",
+    "$name": "Site A",
+    "ip": "https://10.0.0.1",
+    "username": "admin",
+    "password": "your-password",
+    "mainISP": "isp-1",
+  },
+]
