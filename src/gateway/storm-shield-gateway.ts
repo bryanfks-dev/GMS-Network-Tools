@@ -84,6 +84,18 @@ export class StormShieldGateway extends PlaywrightGateway {
     await page.goto(url.toString());
   }
 
+  async scrollToInterface(name: string): Promise<void> {
+    if (!name) {
+      return;
+    }
+
+    const page = this.getActivePage();
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const target = page.getByText(new RegExp(escaped, "i")).first();
+    await target.waitFor({ state: "attached" });
+    await target.scrollIntoViewIfNeeded();
+  }
+
   async scroll({
     x = 0,
     y = 500,

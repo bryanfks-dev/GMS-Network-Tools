@@ -7,6 +7,7 @@ export interface StormshieldProps extends ModelProps {
   ip: string;
   username: string;
   password: string;
+  mainISP?: string;
 }
 
 export default class Stormshield extends Model {

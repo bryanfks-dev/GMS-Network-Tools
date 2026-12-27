@@ -26,6 +26,12 @@ export class StormshieldService {
     await this.stormShieldGateway.waitForHomePage();
     await this.stormShieldGateway.goToInterfacePage();
 
+    if (stormshield.props.mainISP) {
+      await this.stormShieldGateway.scrollToInterface(
+        stormshield.props.mainISP,
+      );
+    }
+
     await this.stormShieldGateway.bringToFront();
   }
 
