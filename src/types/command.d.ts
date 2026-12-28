@@ -2,21 +2,25 @@ import type { PingService } from "../service/ping-service";
 import type { StormshieldService } from "../service/stormshield-service";
 import type { WifiService } from "../service/wifi-service";
 import type { YoutubeService } from "../service/youtube-service";
+import type { CliOptionsSchema, ParsedCliOptions } from "../utils/cli-args";
 
 interface CommandContext {
-  pingService: PingService;
-  stormshieldService: StormshieldService;
-  wifiService: WifiService;
-  youtubeService: YoutubeService;
+  readonly pingService: PingService;
+  readonly stormshieldService: StormshieldService;
+  readonly wifiService: WifiService;
+  readonly youtubeService: YoutubeService;
 }
 
-interface CommandDefinition {
-  usage: string;
-  description: string;
-  requiresAlias?: boolean;
-  execute: (
+interface CommandDefinition<
+  TSchema extends CliOptionsSchema = CliOptionsSchema,
+> {
+  readonly usage: string;
+  readonly description: string;
+  readonly requiresAlias?: boolean;
+  readonly options?: TSchema;
+  execute(
     ctx: CommandContext,
     alias?: string,
-    args?: readonly string[],
-  ) => Promise<void> | void;
+    options?: ParsedCliOptions<TSchema>,
+  ): Promise<void> | void;
 }
