@@ -1,5 +1,6 @@
 {
   "name": "gms-network-tools",
+  "description": "CLI toolkit for automating GMS network monitoring workflows across Stormshield dashboards, YouTube livestreams, and site Wi-Fi connections.",
   "module": "src/index.ts",
   "type": "module",
   "private": true,
