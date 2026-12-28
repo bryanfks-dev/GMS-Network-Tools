@@ -11,6 +11,7 @@ import { PlaywrightGateway } from "./playwright-gateway";
 export class StormShieldGateway extends PlaywrightGateway {
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private isKeepAliveTickRunning = false;
+  private keepAliveCursorOffset = 1;
 
   async open({
     url,
@@ -248,10 +249,20 @@ export class StormShieldGateway extends PlaywrightGateway {
       return;
     }
 
+    this.keepAliveCursorOffset = this.keepAliveCursorOffset === 1 ? 2 : 1;
+    await this.page.mouse.move(
+      this.keepAliveCursorOffset,
+      this.keepAliveCursorOffset,
+    );
+
     await this.page.evaluate(`(() => {
       const target = document.body ?? document;
-      target.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
       target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Shift" }));
+      fetch(window.location.pathname, {
+        method: "HEAD",
+        credentials: "same-origin",
+        cache: "no-store",
+      }).catch(() => {});
     })()`);
   }
 
