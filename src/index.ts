@@ -24,6 +24,7 @@ async function main() {
   const container = createAppContainer();
   await command.execute(
     {
+      pingService: container.resolve(TOKENS.PING_SERVICE),
       stormshieldService: container.resolve(TOKENS.STORMSHIELD_SERVICE),
       wifiService: container.resolve(TOKENS.WIFI_SERVICE),
       youtubeService: container.resolve(TOKENS.YOUTUBE_SERVICE),

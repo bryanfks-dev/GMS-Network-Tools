@@ -95,6 +95,16 @@ Each entry is matched by its `uid` (case-insensitive alias):
     }
   ]
   ```
+- **`resources/ping.jsonc`**
+  ```jsonc
+  [
+    {
+      "uid": "site-a",
+      "$name": "Site A",
+      "destination": "8.8.8.8"
+    }
+  ]
+  ```
 
 ## Usage
 
@@ -111,6 +121,7 @@ bun run main <command> [alias]
 | `open <alias>` | Open Stormshield and YouTube in side-by-side browser windows |
 | `open-ss <alias>` | Open and log in to a Stormshield dashboard by alias |
 | `open-yt <alias>` | Open a site's YouTube livestream tab by alias |
+| `open-ping <alias>` | Open a terminal window pinging the configured destination by alias |
 | `connect-wifi <alias>` | Forget any saved profile and connect to the site's Wi-Fi |
 | `list` | List available targets from `resources/stormshield-table.jsonc` |
 | `help` | Show CLI usage information (also `-h` / `--help`) |
@@ -124,9 +135,10 @@ bun run main list
 # Open Stormshield + YouTube side by side for "site-a"
 bun run main open site-a
 
-# Open only Stormshield or YouTube
+# Open only Stormshield, YouTube, or a Ping window
 bun run main open-ss site-a
 bun run main open-yt site-a
+bun run main open-ping site-a
 
 # Switch Wi-Fi to "site-a"
 bun run main connect-wifi site-a
