@@ -7,11 +7,12 @@ export class PingService {
     private readonly pingGateway = new PingGateway(),
   ) {}
 
-  async open(uid: string): Promise<void> {
+  async open(uid: string, opts?: { focus?: boolean }): Promise<void> {
     const ping = this.resolvePing(uid);
     await this.pingGateway.open({
       destination: ping.props.destination,
       name: ping.props.$name,
+      focus: opts?.focus,
     });
   }
 

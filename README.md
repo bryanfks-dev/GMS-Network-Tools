@@ -118,7 +118,7 @@ bun run main <command> [alias]
 
 | Command | Description |
 | --- | --- |
-| `open <alias>` | Open Stormshield and YouTube in side-by-side browser windows |
+| `open <alias>` | Open Stormshield, YouTube, and a hidden ping window by alias |
 | `open-ss <alias>` | Open and log in to a Stormshield dashboard by alias |
 | `open-yt <alias>` | Open a site's YouTube livestream tab by alias |
 | `open-ping <alias>` | Open a terminal window pinging the configured destination by alias |

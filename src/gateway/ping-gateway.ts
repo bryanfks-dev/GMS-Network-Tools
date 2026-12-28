@@ -17,9 +17,11 @@ export class PingGateway {
   async open({
     destination,
     name,
+    focus = true,
   }: {
     destination: string;
     name?: string;
+    focus?: boolean;
   }): Promise<void> {
     if (!destination) {
       throw new Error("Destination is required to open ping window.");
@@ -31,15 +33,21 @@ export class PingGateway {
     switch (process.platform) {
       case "darwin": {
         const script = `tell application "Terminal" to do script "ping ${destination}"`;
-        await $`osascript -e ${script} -e ${'tell application "Terminal" to activate'}`;
+        const secondaryScript = focus
+          ? 'tell application "Terminal" to activate'
+          : 'tell application "Terminal" to set miniaturized of front window to true';
+        await $`osascript -e ${script} -e ${secondaryScript}`;
         return;
       }
       case "win32": {
         const title = name ? `Ping - ${name}` : `Ping - ${destination}`;
-        const proc = Bun.spawn(
-          ["cmd", "/c", "start", title, "ping", "-t", destination],
-          { stdout: "inherit", stderr: "inherit" },
-        );
+        const args = focus
+          ? ["cmd", "/c", "start", title, "ping", "-t", destination]
+          : ["cmd", "/c", "start", "/min", title, "ping", "-t", destination];
+        const proc = Bun.spawn(args, {
+          stdout: "inherit",
+          stderr: "inherit",
+        });
         await proc.exited;
         return;
       }
