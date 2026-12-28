@@ -2,14 +2,12 @@ import config from "../config";
 import {
   ALERT_COOLDOWN_MS,
   DEFAULT_MONITOR_INTERVAL_MS,
-  formatBps,
-  parseBandwidthToBps,
-  parseDurationToMs,
 } from "../constants/stormshield";
 import { AppMode } from "../enums/app-mode";
 import { AlertGateway } from "../gateway/alert-gateway";
 import { StormShieldGateway } from "../gateway/storm-shield-gateway";
 import { StormshieldRepository } from "../repository/stormshield-repository";
+import { formatBps, parseBandwidthToBps } from "../utils/bandwidth";
 
 export class StormshieldService {
   constructor(
@@ -71,17 +69,13 @@ export class StormshieldService {
       return;
     }
 
-    const intervalMs = parseDurationToMs(
-      config.StormShield.Timeout,
-      DEFAULT_MONITOR_INTERVAL_MS,
-    );
     const isAlertMode = config.Mode?.toLowerCase() !== AppMode.WATCH;
     let isBelowThreshold = false;
     let lastAlertAt = 0;
 
     this.stormShieldGateway.startUploadMonitor({
       interfaceName: mainISP,
-      intervalMs,
+      intervalMs: DEFAULT_MONITOR_INTERVAL_MS,
       onSample: async ({ uploadBps }) => {
         if (uploadBps <= thresholdBps) {
           const now = Date.now();

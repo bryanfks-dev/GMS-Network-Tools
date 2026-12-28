@@ -4,10 +4,10 @@ import {
   DEFAULT_KEEP_ALIVE_INTERVAL_MS,
   DEFAULT_MONITOR_INTERVAL_MS,
   EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN,
-  parseBandwidthToBps,
   SESSION_PROMPT_PATTERN,
 } from "../constants/stormshield";
 import type { PlaywrightDriver } from "../enums/playwright-driver";
+import { parseBandwidthToBps } from "../utils/bandwidth";
 import { PlaywrightGateway } from "./playwright-gateway";
 
 export interface InterfaceUploadSample {
