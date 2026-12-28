@@ -2,7 +2,7 @@ import { COMMANDS } from "../constants/commands";
 
 export function printUsage() {
   const lines = Object.values(COMMANDS).map(
-    (cmd) => `  ${cmd.usage.padEnd(24)} ${cmd.description}`,
+    (cmd) => `  ${cmd.usage.padEnd(36)} ${cmd.description}`,
   );
   console.log(
     `Usage:\n  bun run src/index.ts <command> [alias]\n\nCommands:\n${lines.join("\n")}`,

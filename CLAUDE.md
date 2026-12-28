@@ -6,6 +6,7 @@ Follow all project rules and customizations in `.agents/`:
 
 - @.agents/rules/code-style.md
 - @.agents/rules/architecture.md
+- @.agents/rules/typescript.md
 
 ## Tech Stack & Commands
 

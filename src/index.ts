@@ -16,7 +16,9 @@ async function main() {
     );
   }
 
-  const alias = rest.join(" ").trim();
+  const flags = rest.filter((arg) => arg.startsWith("-"));
+  const positional = rest.filter((arg) => !arg.startsWith("-"));
+  const alias = positional.join(" ").trim();
   if (command.requiresAlias && !alias) {
     throw new Error(`Missing <alias> for command "${rawCommand}".`);
   }
@@ -30,6 +32,7 @@ async function main() {
       youtubeService: container.resolve(TOKENS.YOUTUBE_SERVICE),
     },
     alias,
+    flags,
   );
 }
 

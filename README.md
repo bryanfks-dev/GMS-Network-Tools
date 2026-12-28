@@ -119,7 +119,7 @@ bun run main <command> [alias]
 | Command | Description |
 | --- | --- |
 | `open <alias>` | Open Stormshield, YouTube, and a hidden ping window by alias |
-| `open-ss <alias>` | Open and log in to a Stormshield dashboard by alias |
+| `open-ss <alias> [-k\|--keep-alive]` | Open and log in to a Stormshield dashboard by alias (`-k` / `--keep-alive` keeps the session open and re-authenticates if logged out) |
 | `open-yt <alias>` | Open a site's YouTube livestream tab by alias |
 | `open-ping <alias>` | Open a terminal window pinging the configured destination by alias |
 | `connect-wifi <alias>` | Forget any saved profile and connect to the site's Wi-Fi |
@@ -132,11 +132,12 @@ bun run main <command> [alias]
 # List all configured sites
 bun run main list
 
-# Open Stormshield + YouTube side by side for "site-a"
+# Open Stormshield + YouTube + hidden Ping window for "site-a"
 bun run main open site-a
 
 # Open only Stormshield, YouTube, or a Ping window
 bun run main open-ss site-a
+bun run main open-ss site-a --keep-alive
 bun run main open-yt site-a
 bun run main open-ping site-a
 
