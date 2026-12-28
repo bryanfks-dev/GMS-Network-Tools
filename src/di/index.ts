@@ -1,3 +1,4 @@
+import { AlertGateway } from "../gateway/alert-gateway";
 import { PingGateway } from "../gateway/ping-gateway";
 import { StormShieldGateway } from "../gateway/storm-shield-gateway";
 import { WifiGateway } from "../gateway/wifi-gateway";
@@ -21,6 +22,7 @@ export function createAppContainer(): Container {
     .register(TOKENS.WIFI_REPOSITORY, () => new WifiRepository())
     .register(TOKENS.STORMSHIELD_REPOSITORY, () => new StormshieldRepository())
     .register(TOKENS.YOUTUBE_REPOSITORY, () => new YoutubeRepository())
+    .register(TOKENS.ALERT_GATEWAY, () => new AlertGateway())
     .register(TOKENS.PING_GATEWAY, () => new PingGateway())
     .register(TOKENS.WIFI_GATEWAY, () => new WifiGateway())
     .register(TOKENS.STORMSHIELD_GATEWAY, () => new StormShieldGateway())
@@ -47,6 +49,7 @@ export function createAppContainer(): Container {
         new StormshieldService(
           c.resolve(TOKENS.STORMSHIELD_REPOSITORY),
           c.resolve(TOKENS.STORMSHIELD_GATEWAY),
+          c.resolve(TOKENS.ALERT_GATEWAY),
         ),
     )
     .register(

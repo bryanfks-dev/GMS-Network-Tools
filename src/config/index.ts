@@ -8,6 +8,7 @@ export default {
     Driver: process.env.PLAYWRIGHT_DRIVER as PlaywrightDriver,
   },
   StormShield: {
-    Timeout: process.env.STORMSHIELD_TIMEOUT as string,
+    Timeout: process.env.STORMSHIELD_TIMEOUT ?? "5s",
+    MinThreshold: process.env.STORMSHIELD_MIN_THRESHOLD ?? "",
   },
 } satisfies AppConfig;

@@ -2,16 +2,25 @@ import type { Page } from "playwright";
 import {
   CONFIRM_BUTTON_PATTERN,
   DEFAULT_KEEP_ALIVE_INTERVAL_MS,
+  DEFAULT_MONITOR_INTERVAL_MS,
   EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN,
+  parseBandwidthToBps,
   SESSION_PROMPT_PATTERN,
 } from "../constants/stormshield";
 import type { PlaywrightDriver } from "../enums/playwright-driver";
 import { PlaywrightGateway } from "./playwright-gateway";
 
+export interface InterfaceUploadSample {
+  readonly uploadBps: number;
+  readonly rawText: string;
+}
+
 export class StormShieldGateway extends PlaywrightGateway {
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private isKeepAliveTickRunning = false;
   private keepAliveCursorOffset = 1;
+  private monitorTimer: ReturnType<typeof setInterval> | null = null;
+  private isMonitorTickRunning = false;
 
   async open({
     url,
@@ -35,6 +44,7 @@ export class StormShieldGateway extends PlaywrightGateway {
 
   override async close(): Promise<void> {
     this.stopKeepAlive();
+    this.stopUploadMonitor();
     await super.close();
   }
 
@@ -65,6 +75,41 @@ export class StormShieldGateway extends PlaywrightGateway {
     clearInterval(this.keepAliveTimer);
     this.keepAliveTimer = null;
     this.isKeepAliveTickRunning = false;
+  }
+
+  startUploadMonitor({
+    interfaceName,
+    intervalMs = DEFAULT_MONITOR_INTERVAL_MS,
+    onSample,
+  }: {
+    interfaceName: string;
+    intervalMs?: number;
+    onSample: (sample: InterfaceUploadSample) => Promise<void> | void;
+  }): void {
+    if (!interfaceName) {
+      return;
+    }
+
+    this.stopUploadMonitor();
+
+    const page = this.getActivePage();
+    page.once("close", () => {
+      this.stopUploadMonitor();
+    });
+
+    this.monitorTimer = setInterval(() => {
+      void this.runMonitorTick(interfaceName, onSample);
+    }, intervalMs);
+  }
+
+  stopUploadMonitor(): void {
+    if (!this.monitorTimer) {
+      return;
+    }
+
+    clearInterval(this.monitorTimer);
+    this.monitorTimer = null;
+    this.isMonitorTickRunning = false;
   }
 
   async waitForLoginPage(): Promise<void> {
@@ -264,6 +309,150 @@ export class StormShieldGateway extends PlaywrightGateway {
         cache: "no-store",
       }).catch(() => {});
     })()`);
+  }
+
+  async getInterfaceUploadSpeed(
+    interfaceName: string,
+  ): Promise<InterfaceUploadSample | null> {
+    if (!interfaceName || !this.page || this.page.isClosed()) {
+      return null;
+    }
+
+    const rawText = await this.page.evaluate<string | null>(`(() => {
+      const targetName = ${JSON.stringify(interfaceName)}.trim().toLowerCase();
+      if (!targetName) {
+        return null;
+      }
+
+      const speedRegex = /(\\d+(?:\\.\\d+)?)\\s*(?:bps|b\\/s|bit\\/s|[kmg](?:bps|b\\/s|bit\\/s))/i;
+      const speedGlobalRegex = /(\\d+(?:\\.\\d+)?)\\s*(?:bps|b\\/s|bit\\/s|[kmg](?:bps|b\\/s|bit\\/s))/gi;
+      const uploadLabelRegex = /(?:\\b(?:out|outgoing|upload|tx|sent|up|sortant|emission)\\b|[↑▲])/i;
+
+      const allElements = Array.from(document.querySelectorAll("*"));
+      const matchEl =
+        allElements.find((el) => {
+          if (el.children.length > 0) {
+            return false;
+          }
+          return (el.textContent || "").trim().toLowerCase() === targetName;
+        }) ||
+        allElements.find((el) => {
+          if (el.children.length > 0) {
+            return false;
+          }
+          return (el.textContent || "").trim().toLowerCase().includes(targetName);
+        });
+
+      if (!matchEl) {
+        return null;
+      }
+
+      const row =
+        matchEl.closest("tr, [role='row'], .x-grid-row, .x-grid-item") ||
+        (() => {
+          let current = matchEl.parentElement;
+          while (current && current !== document.body) {
+            if (speedRegex.test(current.innerText || "")) {
+              return current;
+            }
+            current = current.parentElement;
+          }
+          return null;
+        })();
+
+      if (!row) {
+        return null;
+      }
+
+      const table = row.closest("table, [role='grid'], .x-grid");
+      if (table) {
+        const headers = Array.from(
+          table.querySelectorAll("thead th, [role='columnheader'], .x-column-header"),
+        );
+        const uploadHeaderIndex = headers.findIndex((header) =>
+          uploadLabelRegex.test((header.textContent || "").trim()),
+        );
+        if (uploadHeaderIndex >= 0) {
+          const cells = Array.from(
+            row.querySelectorAll("td, [role='gridcell'], .x-grid-cell"),
+          );
+          const targetCell = cells[uploadHeaderIndex];
+          if (targetCell) {
+            const cellMatch = speedRegex.exec(targetCell.innerText || "");
+            if (cellMatch) {
+              return cellMatch[0];
+            }
+          }
+        }
+      }
+
+      const labeledElement = Array.from(row.querySelectorAll("*")).find((el) => {
+        const text = (el.innerText || "").trim();
+        return uploadLabelRegex.test(text) && speedRegex.test(text);
+      });
+      if (labeledElement) {
+        const labeledMatch = speedRegex.exec(labeledElement.innerText || "");
+        if (labeledMatch) {
+          return labeledMatch[0];
+        }
+      }
+
+      const matches = (row.innerText || "").match(speedGlobalRegex);
+      if (!matches || matches.length === 0) {
+        return null;
+      }
+      if (matches.length >= 2) {
+        return matches[1] || null;
+      }
+      return matches[0] || null;
+    })()`);
+
+    if (!rawText) {
+      return null;
+    }
+
+    const uploadBps = parseBandwidthToBps(rawText);
+    if (uploadBps === null) {
+      return null;
+    }
+
+    return { uploadBps, rawText };
+  }
+
+  private async runMonitorTick(
+    interfaceName: string,
+    onSample: (sample: InterfaceUploadSample) => Promise<void> | void,
+  ): Promise<void> {
+    if (this.isMonitorTickRunning) {
+      return;
+    }
+    if (!this.page || this.page.isClosed()) {
+      this.stopUploadMonitor();
+      return;
+    }
+
+    this.isMonitorTickRunning = true;
+    try {
+      if (await this.isLoginPageVisible()) {
+        return;
+      }
+
+      const sample = await this.getInterfaceUploadSpeed(interfaceName);
+      if (!sample) {
+        return;
+      }
+
+      await onSample(sample);
+    } catch (error: unknown) {
+      if (this.isPageClosedError(error)) {
+        this.stopUploadMonitor();
+        return;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`Stormshield upload monitor warning: ${message}`);
+    } finally {
+      this.isMonitorTickRunning = false;
+    }
   }
 
   private isPageClosedError(error: unknown): boolean {

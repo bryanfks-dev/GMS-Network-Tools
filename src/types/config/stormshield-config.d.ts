@@ -1,3 +1,4 @@
 interface StormshieldConfig {
-  Timeout: string;
+  readonly Timeout: string;
+  readonly MinThreshold: string;
 }

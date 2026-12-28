@@ -1,3 +1,4 @@
+import type { AlertGateway } from "../gateway/alert-gateway";
 import type { PingGateway } from "../gateway/ping-gateway";
 import type { StormShieldGateway } from "../gateway/storm-shield-gateway";
 import type { WifiGateway } from "../gateway/wifi-gateway";
@@ -26,6 +27,7 @@ export const TOKENS = {
     "StormshieldRepository",
   ),
   YOUTUBE_REPOSITORY: new Token<YoutubeRepository>("YoutubeRepository"),
+  ALERT_GATEWAY: new Token<AlertGateway>("AlertGateway"),
   PING_GATEWAY: new Token<PingGateway>("PingGateway"),
   WIFI_GATEWAY: new Token<WifiGateway>("WifiGateway"),
   STORMSHIELD_GATEWAY: new Token<StormShieldGateway>("StormShieldGateway"),
