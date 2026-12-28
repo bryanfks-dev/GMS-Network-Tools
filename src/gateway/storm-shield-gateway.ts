@@ -6,12 +6,23 @@ import {
   SESSION_PROMPT_PATTERN,
 } from "../constants/stormshield";
 import type { PlaywrightDriver } from "../enums/playwright-driver";
+import {
+  extractUploadSpeedFromStreamChunk,
+  type InterfaceUploadSample,
+} from "../utils/stormshield-stream";
 import { PlaywrightGateway } from "./playwright-gateway";
+
+export type { InterfaceUploadSample };
 
 export class StormShieldGateway extends PlaywrightGateway {
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private isKeepAliveTickRunning = false;
   private keepAliveCursorOffset = 1;
+  private monitoredInterfaceName: string | null = null;
+  private onUploadSample:
+    | ((sample: InterfaceUploadSample) => Promise<void> | void)
+    | null = null;
+  private isStreamInterceptorAttached = false;
 
   async open({
     url,
@@ -24,13 +35,76 @@ export class StormShieldGateway extends PlaywrightGateway {
     headless?: boolean;
     windowLayout?: WindowLayout;
   }): Promise<Page> {
-    return await this.openPage({
+    const page = await this.openPage({
       url,
       driver,
       headless,
       ignoreHTTPSErrors: true,
       windowLayout,
     });
+    await this.attachStreamInterceptor(page);
+    return page;
+  }
+
+  override async close(): Promise<void> {
+    this.stopKeepAlive();
+    this.stopUploadMonitor();
+    this.isStreamInterceptorAttached = false;
+    await super.close();
+  }
+
+  startKeepAlive({
+    intervalMs = DEFAULT_KEEP_ALIVE_INTERVAL_MS,
+    onSessionExpired,
+  }: {
+    intervalMs?: number;
+    onSessionExpired?: () => Promise<void>;
+  } = {}): void {
+    this.stopKeepAlive();
+
+    const page = this.getActivePage();
+    page.once("close", () => {
+      this.stopKeepAlive();
+    });
+
+    this.keepAliveTimer = setInterval(() => {
+      void this.runKeepAliveTick(onSessionExpired);
+    }, intervalMs);
+  }
+
+  stopKeepAlive(): void {
+    if (!this.keepAliveTimer) {
+      return;
+    }
+
+    clearInterval(this.keepAliveTimer);
+    this.keepAliveTimer = null;
+    this.isKeepAliveTickRunning = false;
+  }
+
+  startUploadMonitor({
+    interfaceName,
+    onSample,
+  }: {
+    interfaceName: string;
+    onSample: (sample: InterfaceUploadSample) => Promise<void> | void;
+  }): void {
+    if (!interfaceName) {
+      return;
+    }
+
+    this.monitoredInterfaceName = interfaceName;
+    this.onUploadSample = onSample;
+
+    const page = this.getActivePage();
+    page.once("close", () => {
+      this.stopUploadMonitor();
+    });
+  }
+
+  stopUploadMonitor(): void {
+    this.monitoredInterfaceName = null;
+    this.onUploadSample = null;
   }
 
   override async close(): Promise<void> {
@@ -264,6 +338,123 @@ export class StormShieldGateway extends PlaywrightGateway {
         cache: "no-store",
       }).catch(() => {});
     })()`);
+  }
+
+  private async attachStreamInterceptor(page: Page): Promise<void> {
+    if (this.isStreamInterceptorAttached) {
+      return;
+    }
+
+    this.isStreamInterceptorAttached = true;
+
+    page.on("websocket", (ws) => {
+      ws.on("framereceived", ({ payload }) => {
+        if (typeof payload !== "string") {
+          return;
+        }
+        void this.handleStreamChunk(payload);
+      });
+    });
+
+    await page.exposeFunction(
+      "__onStormshieldStreamData",
+      (chunk: string) => {
+        void this.handleStreamChunk(chunk);
+      },
+    );
+
+    await page.addInitScript(`(() => {
+      if (window.__stormshieldStreamHooked) {
+        return;
+      }
+      window.__stormshieldStreamHooked = true;
+
+      const forwardChunk = (chunk) => {
+        if (!chunk || typeof window.__onStormshieldStreamData !== "function") {
+          return;
+        }
+        try {
+          window.__onStormshieldStreamData(String(chunk));
+        } catch {}
+      };
+
+      const originalFetch = window.fetch;
+      if (typeof originalFetch === "function") {
+        window.fetch = async (...args) => {
+          const response = await originalFetch(...args);
+          try {
+            const clone = response.clone();
+            if (clone.body) {
+              const reader = clone.body.getReader();
+              const decoder = new TextDecoder();
+              (async () => {
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) {
+                    break;
+                  }
+                  forwardChunk(decoder.decode(value, { stream: true }));
+                }
+              })().catch(() => {});
+            }
+          } catch {}
+          return response;
+        };
+      }
+
+      const OriginalEventSource = window.EventSource;
+      if (typeof OriginalEventSource === "function") {
+        window.EventSource = function (...args) {
+          const es = new OriginalEventSource(...args);
+          es.addEventListener("message", (event) => {
+            forwardChunk(event.data);
+          });
+          return es;
+        };
+        window.EventSource.prototype = OriginalEventSource.prototype;
+      }
+
+      const originalSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (...args) {
+        let lastIndex = 0;
+        const readDelta = () => {
+          try {
+            if (typeof this.responseText !== "string") {
+              return;
+            }
+            if (this.responseText.length > lastIndex) {
+              const delta = this.responseText.slice(lastIndex);
+              lastIndex = this.responseText.length;
+              forwardChunk(delta);
+            }
+          } catch {}
+        };
+        this.addEventListener("progress", readDelta);
+        this.addEventListener("load", readDelta);
+        return originalSend.apply(this, args);
+      };
+    })()`);
+  }
+
+  private async handleStreamChunk(chunk: string): Promise<void> {
+    if (!this.monitoredInterfaceName || !this.onUploadSample) {
+      return;
+    }
+
+    const sample = extractUploadSpeedFromStreamChunk(
+      chunk,
+      this.monitoredInterfaceName,
+    );
+    if (!sample) {
+      return;
+    }
+
+    try {
+      await this.onUploadSample(sample);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`Stormshield upload monitor warning: ${message}`);
+    }
   }
 
   private isPageClosedError(error: unknown): boolean {

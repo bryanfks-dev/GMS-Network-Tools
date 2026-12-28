@@ -1,4 +1,6 @@
 export const DEFAULT_KEEP_ALIVE_INTERVAL_MS = 30_000;
+export const DEFAULT_MONITOR_INTERVAL_MS = 5_000;
+export const ALERT_COOLDOWN_MS = 60_000;
 
 export const SESSION_PROMPT_PATTERN =
   /(still\s+active|session.*(expir|timeout|end|close)|inactiv|idle|keep\s+alive|stay\s+connected|toujours\s+actif|expiration)/i;
