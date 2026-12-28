@@ -1,9 +1,8 @@
 import { COMMANDS, printUsage } from "./commands";
 import { createAppContainer, TOKENS } from "./di";
 import { CliCommand } from "./enums/cli-command";
-import { parseCliArgs } from "./utils/cli-args";
 
-async function main(): Promise<void> {
+async function main() {
   const [rawCommand, ...rest] = Bun.argv.slice(2);
   if (!rawCommand || rawCommand === "-h" || rawCommand === "--help") {
     printUsage();
@@ -17,7 +16,7 @@ async function main(): Promise<void> {
     );
   }
 
-  const { alias, options } = parseCliArgs(rest, command.options, rawCommand);
+  const alias = rest.join(" ").trim();
   if (command.requiresAlias && !alias) {
     throw new Error(`Missing <alias> for command "${rawCommand}".`);
   }
@@ -31,7 +30,6 @@ async function main(): Promise<void> {
       youtubeService: container.resolve(TOKENS.YOUTUBE_SERVICE),
     },
     alias,
-    options,
   );
 }
 

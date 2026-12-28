@@ -1,9 +1,6 @@
 import config from "../config";
 import { StormShieldGateway } from "../gateway/storm-shield-gateway";
-import type Stormshield from "../models/stormshield";
 import { StormshieldRepository } from "../repository/stormshield-repository";
-
-const SESSION_CHECK_INTERVAL_MS = 30_000;
 
 export class StormshieldService {
   constructor(
@@ -11,10 +8,7 @@ export class StormshieldService {
     private readonly stormShieldGateway = new StormShieldGateway(),
   ) {}
 
-  async open(
-    uid: string,
-    opts?: { windowLayout?: WindowLayout; keepAlive?: boolean },
-  ): Promise<void> {
+  async open(uid: string, opts?: { windowLayout?: WindowLayout }) {
     const stormshield = this.resolveStormshield(uid);
 
     await this.stormShieldGateway.open({
@@ -23,19 +17,6 @@ export class StormshieldService {
       windowLayout: opts?.windowLayout,
     });
 
-    await this.authenticateAndNavigate(stormshield);
-    await this.stormShieldGateway.bringToFront();
-
-    if (!opts?.keepAlive) {
-      return;
-    }
-
-    await this.maintainSession(stormshield);
-  }
-
-  private async authenticateAndNavigate(
-    stormshield: Stormshield,
-  ): Promise<void> {
     await this.stormShieldGateway.waitForLoginPage();
     await this.stormShieldGateway.login({
       username: stormshield.props.username,
@@ -50,29 +31,11 @@ export class StormshieldService {
         stormshield.props.mainISP,
       );
     }
+
+    await this.stormShieldGateway.bringToFront();
   }
 
-  private async maintainSession(stormshield: Stormshield): Promise<void> {
-    while (!this.stormShieldGateway.isClosed()) {
-      await Promise.race([
-        this.stormShieldGateway.waitForClose(),
-        Bun.sleep(SESSION_CHECK_INTERVAL_MS),
-      ]);
-
-      if (this.stormShieldGateway.isClosed()) {
-        break;
-      }
-
-      const needsLogin = await this.stormShieldGateway.isLoginPageVisible();
-      if (!needsLogin) {
-        continue;
-      }
-
-      await this.authenticateAndNavigate(stormshield);
-    }
-  }
-
-  private resolveStormshield(uid: string): Stormshield {
+  private resolveStormshield(uid: string) {
     if (!uid) {
       throw new Error("Target uid is required.");
     }
@@ -85,7 +48,7 @@ export class StormshieldService {
     return stormshield;
   }
 
-  list(): Array<{ uid: string; name: string; ip: string }> {
+  list() {
     return this.stormshieldRepository.findAll().map((item) => ({
       uid: item.props.uid.trim(),
       name: item.props.$name,
@@ -93,7 +56,7 @@ export class StormshieldService {
     }));
   }
 
-  async close(): Promise<void> {
+  async close() {
     await this.stormShieldGateway.close();
   }
 }

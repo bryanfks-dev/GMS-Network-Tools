@@ -103,32 +103,4 @@ export class StormShieldGateway extends PlaywrightGateway {
     const page = this.getActivePage();
     await page.mouse.wheel(x, y);
   }
-
-  isClosed(): boolean {
-    return !this.page || this.page.isClosed();
-  }
-
-  async isLoginPageVisible(): Promise<boolean> {
-    if (this.isClosed()) {
-      return false;
-    }
-
-    const page = this.getActivePage();
-    try {
-      return await page.locator('input[type="password"]').first().isVisible();
-    } catch {
-      return false;
-    }
-  }
-
-  async waitForClose(): Promise<void> {
-    if (this.isClosed()) {
-      return;
-    }
-
-    const page = this.getActivePage();
-    await new Promise<void>((resolve) => {
-      page.once("close", () => resolve());
-    });
-  }
 }
