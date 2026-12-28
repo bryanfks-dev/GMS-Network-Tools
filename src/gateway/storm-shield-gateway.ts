@@ -107,40 +107,6 @@ export class StormShieldGateway extends PlaywrightGateway {
     this.onUploadSample = null;
   }
 
-  override async close(): Promise<void> {
-    this.stopKeepAlive();
-    await super.close();
-  }
-
-  startKeepAlive({
-    intervalMs = DEFAULT_KEEP_ALIVE_INTERVAL_MS,
-    onSessionExpired,
-  }: {
-    intervalMs?: number;
-    onSessionExpired?: () => Promise<void>;
-  } = {}): void {
-    this.stopKeepAlive();
-
-    const page = this.getActivePage();
-    page.once("close", () => {
-      this.stopKeepAlive();
-    });
-
-    this.keepAliveTimer = setInterval(() => {
-      void this.runKeepAliveTick(onSessionExpired);
-    }, intervalMs);
-  }
-
-  stopKeepAlive(): void {
-    if (!this.keepAliveTimer) {
-      return;
-    }
-
-    clearInterval(this.keepAliveTimer);
-    this.keepAliveTimer = null;
-    this.isKeepAliveTickRunning = false;
-  }
-
   async waitForLoginPage(): Promise<void> {
     const page = this.getActivePage();
     await page.locator('input[type="password"]').first().waitFor({
