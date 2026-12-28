@@ -1,8 +1,10 @@
+import type { PingService } from "../service/ping-service";
 import type { StormshieldService } from "../service/stormshield-service";
 import type { WifiService } from "../service/wifi-service";
 import type { YoutubeService } from "../service/youtube-service";
 
 interface CommandContext {
+  pingService: PingService;
   stormshieldService: StormshieldService;
   wifiService: WifiService;
   youtubeService: YoutubeService;

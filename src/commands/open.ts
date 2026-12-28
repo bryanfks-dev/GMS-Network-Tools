@@ -3,9 +3,13 @@ import type { CommandDefinition } from "../types/command";
 
 export const openCommand: CommandDefinition = {
   usage: `${CliCommand.OPEN} <alias>`,
-  description: "Open Stormshield and YouTube in separate browser windows",
+  description:
+    "Open Stormshield, YouTube, and a hidden ping window by alias",
   requiresAlias: true,
-  execute: async ({ stormshieldService, youtubeService }, alias) => {
+  execute: async (
+    { pingService, stormshieldService, youtubeService },
+    alias,
+  ) => {
     await Promise.all([
       stormshieldService.open(alias!, {
         windowLayout: { xRatio: 0, widthRatio: 0.7, heightRatio: 1 },
@@ -13,6 +17,7 @@ export const openCommand: CommandDefinition = {
       youtubeService.open(alias!, {
         windowLayout: { xRatio: 0.7, widthRatio: 0.3, heightRatio: 1 },
       }),
+      pingService.open(alias!, { focus: false }),
     ]);
   },
 };

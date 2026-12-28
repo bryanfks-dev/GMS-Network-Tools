@@ -1,0 +1,7 @@
+[
+  {
+    "uid": "site-a",
+    "$name": "Site A",
+    "destination": "8.8.8.8",
+  },
+]
