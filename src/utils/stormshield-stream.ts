@@ -119,13 +119,16 @@ function extractUploadFromRecord(
       continue;
     }
 
-    const parsed = parseUploadFieldValue(key, val);
+    const parsed = extractNumericOrStringSample(key, val);
     if (parsed) {
       return parsed;
     }
 
     if (isRecord(val)) {
-      const nested = extractNumericOrStringSample(key, val.value ?? val.rate ?? val.bps);
+      const nested = extractNumericOrStringSample(
+        key,
+        val.value ?? val.rate ?? val.bps,
+      );
       if (nested) {
         return nested;
       }
@@ -133,13 +136,6 @@ function extractUploadFromRecord(
   }
 
   return null;
-}
-
-function parseUploadFieldValue(
-  key: string,
-  val: unknown,
-): InterfaceUploadSample | null {
-  return extractNumericOrStringSample(key, val);
 }
 
 function extractNumericOrStringSample(

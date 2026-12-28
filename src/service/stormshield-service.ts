@@ -33,31 +33,6 @@ export class StormshieldService {
 
     await this.stormShieldGateway.bringToFront();
 
-    if (!opts?.keepAlive) {
-      return;
-    }
-
-    this.stormShieldGateway.startKeepAlive({
-      onSessionExpired: async () => {
-        await this.authenticateAndNavigate(
-          stormshield.props.username,
-          stormshield.props.password,
-          stormshield.props.mainISP,
-        );
-      },
-    });
-  }
-
-  private async authenticateAndNavigate(
-    username: string,
-    password: string,
-    mainISP?: string,
-  ): Promise<void> {
-    await this.stormShieldGateway.waitForLoginPage();
-    await this.stormShieldGateway.login({ username, password });
-
-    await this.stormShieldGateway.bringToFront();
-
     if (config.Mode?.toLowerCase() === AppMode.WATCH) {
       this.startUploadThresholdMonitor(
         stormshield.props.$name,
@@ -139,9 +114,6 @@ export class StormshieldService {
     await this.stormShieldGateway.waitForHomePage();
     await this.stormShieldGateway.goToInterfacePage();
 
-    if (mainISP) {
-      await this.stormShieldGateway.scrollToInterface(mainISP);
-    }
     if (mainISP) {
       await this.stormShieldGateway.scrollToInterface(mainISP);
     }
