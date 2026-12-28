@@ -2,7 +2,21 @@ import type { Page } from "playwright";
 import type { PlaywrightDriver } from "../enums/playwright-driver";
 import { PlaywrightGateway } from "./playwright-gateway";
 
+const DEFAULT_KEEP_ALIVE_INTERVAL_MS = 30_000;
+
+const SESSION_PROMPT_PATTERN =
+  /(still\s+active|session.*(expir|timeout|end|close)|inactiv|idle|keep\s+alive|stay\s+connected|toujours\s+actif|expiration)/i;
+
+const CONFIRM_BUTTON_PATTERN =
+  /^\s*(yes|ok|continue|stay\s+connected|extend|keep\s+alive|confirm|oui|continuer)\s*$/i;
+
+const EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN =
+  /^\s*(stay\s+connected|keep\s+alive|extend\s+session|i['’]?m\s+still\s+here|continue\s+session)\s*$/i;
+
 export class StormShieldGateway extends PlaywrightGateway {
+  private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+  private isKeepAliveTickRunning = false;
+
   async open({
     url,
     driver,
@@ -23,6 +37,38 @@ export class StormShieldGateway extends PlaywrightGateway {
     });
   }
 
+  override async close(): Promise<void> {
+    this.stopKeepAlive();
+    await super.close();
+  }
+
+  startKeepAlive({
+    intervalMs = DEFAULT_KEEP_ALIVE_INTERVAL_MS,
+    onSessionExpired,
+  }: {
+    intervalMs?: number;
+    onSessionExpired?: () => Promise<void>;
+  } = {}): void {
+    this.stopKeepAlive();
+
+    const page = this.getActivePage();
+    page.once("close", () => {
+      this.stopKeepAlive();
+    });
+
+    this.keepAliveTimer = setInterval(() => {
+      void this.runKeepAliveTick(onSessionExpired);
+    }, intervalMs);
+  }
+
+  stopKeepAlive(): void {
+    if (!this.keepAliveTimer) return;
+
+    clearInterval(this.keepAliveTimer);
+    this.keepAliveTimer = null;
+    this.isKeepAliveTickRunning = false;
+  }
+
   async waitForLoginPage(): Promise<void> {
     const page = this.getActivePage();
     await page.locator('input[type="password"]').first().waitFor({
@@ -34,6 +80,13 @@ export class StormShieldGateway extends PlaywrightGateway {
       )
       .first()
       .waitFor({ state: "visible" });
+  }
+
+  async isLoginPageVisible(): Promise<boolean> {
+    if (!this.page || this.page.isClosed()) return false;
+
+    const passwordInput = this.page.locator('input[type="password"]').first();
+    return await passwordInput.isVisible().catch(() => false);
   }
 
   async waitForHomePage(): Promise<void> {
@@ -102,5 +155,96 @@ export class StormShieldGateway extends PlaywrightGateway {
   }: { x?: number; y?: number } = {}): Promise<void> {
     const page = this.getActivePage();
     await page.mouse.wheel(x, y);
+  }
+
+  private async runKeepAliveTick(
+    onSessionExpired?: () => Promise<void>,
+  ): Promise<void> {
+    if (this.isKeepAliveTickRunning) return;
+    if (!this.page || this.page.isClosed()) {
+      this.stopKeepAlive();
+      return;
+    }
+
+    this.isKeepAliveTickRunning = true;
+    try {
+      if (await this.isLoginPageVisible()) {
+        if (onSessionExpired) {
+          await onSessionExpired();
+        }
+        return;
+      }
+
+      const dismissed = await this.dismissInactivityPrompt();
+      if (dismissed) return;
+
+      await this.simulateUserActivity();
+    } catch (error: unknown) {
+      if (this.isPageClosedError(error)) {
+        this.stopKeepAlive();
+        return;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`Stormshield keep-alive warning: ${message}`);
+    } finally {
+      this.isKeepAliveTickRunning = false;
+    }
+  }
+
+  private async dismissInactivityPrompt(): Promise<boolean> {
+    if (!this.page || this.page.isClosed()) return false;
+
+    const dialogLocator = this.page.locator(
+      '[role="dialog"], .x-window, .x-message-box, .modal, .ui-dialog',
+    );
+    const dialogCount = await dialogLocator.count();
+    for (let i = 0; i < dialogCount; i++) {
+      const dialog = dialogLocator.nth(i);
+      const visible = await dialog.isVisible().catch(() => false);
+      if (!visible) continue;
+
+      const text = (await dialog.innerText().catch(() => "")).trim();
+      if (!SESSION_PROMPT_PATTERN.test(text)) continue;
+
+      const confirmButton = dialog
+        .locator(
+          'button, [role="button"], .x-btn, input[type="button"], input[type="submit"], a, span',
+        )
+        .filter({ hasText: CONFIRM_BUTTON_PATTERN })
+        .first();
+      const buttonVisible = await confirmButton.isVisible().catch(() => false);
+      if (!buttonVisible) continue;
+
+      await confirmButton.click();
+      return true;
+    }
+
+    const explicitButton = this.page
+      .locator('button, [role="button"], .x-btn, a')
+      .filter({ hasText: EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN })
+      .first();
+    const explicitVisible = await explicitButton.isVisible().catch(() => false);
+    if (!explicitVisible) return false;
+
+    await explicitButton.click();
+    return true;
+  }
+
+  private async simulateUserActivity(): Promise<void> {
+    if (!this.page || this.page.isClosed()) return;
+
+    await this.page.evaluate(`(() => {
+      const target = document.body ?? document;
+      target.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
+      target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Shift" }));
+    })()`);
+  }
+
+  private isPageClosedError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    return (
+      message.includes("Target page, context or browser has been closed") ||
+      message.includes("Browser has been closed")
+    );
   }
 }
