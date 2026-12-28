@@ -1,17 +1,12 @@
 import type { Page } from "playwright";
+import {
+  CONFIRM_BUTTON_PATTERN,
+  DEFAULT_KEEP_ALIVE_INTERVAL_MS,
+  EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN,
+  SESSION_PROMPT_PATTERN,
+} from "../constants/stormshield";
 import type { PlaywrightDriver } from "../enums/playwright-driver";
 import { PlaywrightGateway } from "./playwright-gateway";
-
-const DEFAULT_KEEP_ALIVE_INTERVAL_MS = 30_000;
-
-const SESSION_PROMPT_PATTERN =
-  /(still\s+active|session.*(expir|timeout|end|close)|inactiv|idle|keep\s+alive|stay\s+connected|toujours\s+actif|expiration)/i;
-
-const CONFIRM_BUTTON_PATTERN =
-  /^\s*(yes|ok|continue|stay\s+connected|extend|keep\s+alive|confirm|oui|continuer)\s*$/i;
-
-const EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN =
-  /^\s*(stay\s+connected|keep\s+alive|extend\s+session|i['’]?m\s+still\s+here|continue\s+session)\s*$/i;
 
 export class StormShieldGateway extends PlaywrightGateway {
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
