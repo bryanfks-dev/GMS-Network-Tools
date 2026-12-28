@@ -1,7 +1,10 @@
 import Stormshield, { type StormshieldProps } from "../models/stormshield";
 import { JsonRepository } from "./json-repository";
 
-export class StormshieldRepository extends JsonRepository<Stormshield> {
+export class StormshieldRepository extends JsonRepository<
+  Stormshield,
+  StormshieldProps
+> {
   constructor() {
     super({
       filePath: "./resources/stormshield-table.jsonc",

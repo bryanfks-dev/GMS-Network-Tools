@@ -8,7 +8,10 @@ export class StormshieldService {
     private readonly stormShieldGateway = new StormShieldGateway(),
   ) {}
 
-  async open(uid: string, opts?: { windowLayout?: WindowLayout }) {
+  async open(
+    uid: string,
+    opts?: { windowLayout?: WindowLayout; keepAlive?: boolean },
+  ): Promise<void> {
     const stormshield = this.resolveStormshield(uid);
 
     await this.stormShieldGateway.open({
@@ -17,22 +20,43 @@ export class StormshieldService {
       windowLayout: opts?.windowLayout,
     });
 
-    await this.stormShieldGateway.waitForLoginPage();
-    await this.stormShieldGateway.login({
-      username: stormshield.props.username,
-      password: stormshield.props.password,
+    await this.authenticateAndNavigate(
+      stormshield.props.username,
+      stormshield.props.password,
+      stormshield.props.mainISP,
+    );
+
+    await this.stormShieldGateway.bringToFront();
+
+    if (!opts?.keepAlive) {
+      return;
+    }
+
+    this.stormShieldGateway.startKeepAlive({
+      onSessionExpired: async () => {
+        await this.authenticateAndNavigate(
+          stormshield.props.username,
+          stormshield.props.password,
+          stormshield.props.mainISP,
+        );
+      },
     });
+  }
+
+  private async authenticateAndNavigate(
+    username: string,
+    password: string,
+    mainISP?: string,
+  ): Promise<void> {
+    await this.stormShieldGateway.waitForLoginPage();
+    await this.stormShieldGateway.login({ username, password });
 
     await this.stormShieldGateway.waitForHomePage();
     await this.stormShieldGateway.goToInterfacePage();
 
-    if (stormshield.props.mainISP) {
-      await this.stormShieldGateway.scrollToInterface(
-        stormshield.props.mainISP,
-      );
+    if (mainISP) {
+      await this.stormShieldGateway.scrollToInterface(mainISP);
     }
-
-    await this.stormShieldGateway.bringToFront();
   }
 
   private resolveStormshield(uid: string) {
@@ -56,7 +80,7 @@ export class StormshieldService {
     }));
   }
 
-  async close() {
+  async close(): Promise<void> {
     await this.stormShieldGateway.close();
   }
 }

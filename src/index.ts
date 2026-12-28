@@ -16,7 +16,11 @@ async function main() {
     );
   }
 
-  const alias = rest.join(" ").trim();
+  const keepAlive = rest.includes("--keep-alive") || rest.includes("-k");
+  const positionalArgs = rest.filter(
+    (arg) => arg !== "--keep-alive" && arg !== "-k",
+  );
+  const alias = positionalArgs.join(" ").trim();
   if (command.requiresAlias && !alias) {
     throw new Error(`Missing <alias> for command "${rawCommand}".`);
   }
@@ -30,6 +34,7 @@ async function main() {
       youtubeService: container.resolve(TOKENS.YOUTUBE_SERVICE),
     },
     alias,
+    { keepAlive },
   );
 }
 
