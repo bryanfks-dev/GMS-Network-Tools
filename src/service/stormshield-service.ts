@@ -28,7 +28,9 @@ export class StormshieldService {
 
     await this.stormShieldGateway.bringToFront();
 
-    if (!opts?.keepAlive) return;
+    if (!opts?.keepAlive) {
+      return;
+    }
 
     this.stormShieldGateway.startKeepAlive({
       onSessionExpired: async () => {

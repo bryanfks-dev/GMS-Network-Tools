@@ -6,7 +6,7 @@ export const openSsCommand: CommandDefinition = {
   description: "Open and log in to Stormshield by alias",
   requiresAlias: true,
   execute: async ({ stormshieldService }, alias, options) =>
-    await stormshieldService.open(alias!, {
+    await stormshieldService.open(alias ?? "", {
       keepAlive: options?.keepAlive,
     }),
 };

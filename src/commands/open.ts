@@ -11,15 +11,16 @@ export const openCommand: CommandDefinition = {
     alias,
     options,
   ) => {
+    const targetAlias = alias ?? "";
     await Promise.all([
-      stormshieldService.open(alias!, {
+      stormshieldService.open(targetAlias, {
         windowLayout: { xRatio: 0, widthRatio: 0.7, heightRatio: 1 },
         keepAlive: options?.keepAlive,
       }),
-      youtubeService.open(alias!, {
+      youtubeService.open(targetAlias, {
         windowLayout: { xRatio: 0.7, widthRatio: 0.3, heightRatio: 1 },
       }),
-      pingService.open(alias!, { focus: false }),
+      pingService.open(targetAlias, { focus: false }),
     ]);
   },
 };

@@ -1,7 +1,7 @@
 import Ping, { type PingProps } from "../models/ping";
 import { JsonRepository } from "./json-repository";
 
-export class PingRepository extends JsonRepository<Ping> {
+export class PingRepository extends JsonRepository<Ping, PingProps> {
   constructor() {
     super({
       filePath: "./resources/ping.jsonc",

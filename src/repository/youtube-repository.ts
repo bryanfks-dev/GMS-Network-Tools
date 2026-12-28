@@ -1,7 +1,7 @@
 import Youtube, { type YoutubeProps } from "../models/youtube";
 import { JsonRepository } from "./json-repository";
 
-export class YoutubeRepository extends JsonRepository<Youtube> {
+export class YoutubeRepository extends JsonRepository<Youtube, YoutubeProps> {
   constructor() {
     super({
       filePath: "./resources/youtube-table.jsonc",

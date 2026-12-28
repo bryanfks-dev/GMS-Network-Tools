@@ -12,13 +12,17 @@ Always use guard clauses (early returns, throws, or `continue`) to handle invali
 1. **Check preconditions first**: Validate arguments and state at the beginning of the function and return or throw immediately on failure.
 2. **Avoid unnecessary `else` after return/throw**: Once a guard branch returns or throws, put the remaining logic at the top level of the function.
 3. **Keep nesting shallow**: Invert conditions when doing so eliminates an indentation level.
-4. **Loop early exits**: Inside loops, prefer `if (!valid) continue;` over wrapping the loop body in `if (valid) { ... }`.
+4. **Loop early exits**: Inside loops, prefer `if (!valid) { continue; }` (with braces on its own lines) over wrapping the loop body in `if (valid) { ... }`.
 
 ```ts
 // Prefer
 function processUser(user?: User) {
-  if (!user) return;
-  if (!user.isActive) throw new Error("Inactive user");
+  if (!user) {
+    return;
+  }
+  if (!user.isActive) {
+    throw new Error("Inactive user");
+  }
 
   // Happy path at top indentation level
   save(user);
@@ -34,6 +38,30 @@ function processUser(user?: User) {
     }
   }
 }
+```
+
+## Always Use Braces
+
+Never write single-line control flow statements (`if`, `else`, `for`, `while`, `do`) without curly braces `{}`. Always wrap the body in `{}` on separate lines, even for single-statement guard clauses or early exits.
+
+```ts
+// Prefer
+if (!user) {
+  return;
+}
+
+for (const item of items) {
+  if (!item.isValid) {
+    continue;
+  }
+  process(item);
+}
+
+// Avoid
+if (!user) return;
+if (!user) { return; }
+
+for (const item of items) if (!item.isValid) continue;
 ```
 
 ## Tree-Shakeable Enums

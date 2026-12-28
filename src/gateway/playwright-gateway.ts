@@ -90,7 +90,9 @@ export abstract class PlaywrightGateway {
     layout: WindowLayout,
   ): Promise<void> {
     const page = this.getActivePage();
-    if (!this.context) return;
+    if (!this.context) {
+      return;
+    }
 
     const avail = await page.evaluate<ScreenBounds>(
       "({ width: screen.availWidth, height: screen.availHeight, left: screen.availLeft ?? 0, top: screen.availTop ?? 0 })",

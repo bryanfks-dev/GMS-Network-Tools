@@ -6,6 +6,6 @@ export const openYtCommand: CommandDefinition = {
   description: "Open YouTube livestream tab by alias",
   requiresAlias: true,
   execute: async ({ youtubeService }, alias) => {
-    await youtubeService.open(alias!);
+    await youtubeService.open(alias ?? "");
   },
 };

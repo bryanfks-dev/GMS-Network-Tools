@@ -6,6 +6,6 @@ export const openPingCommand: CommandDefinition = {
   description: "Open ping window by alias",
   requiresAlias: true,
   execute: async ({ pingService }, alias) => {
-    await pingService.open(alias!);
+    await pingService.open(alias ?? "");
   },
 };

@@ -1,19 +1,19 @@
 import path from "node:path";
 import type Model from "../models/base";
 
-export class JsonRepository<T extends Model> {
-  data: Array<T>;
+export class JsonRepository<T extends Model, TRaw = unknown> {
+  readonly data: Array<T>;
 
   constructor({
     filePath,
     mapRow,
   }: {
     filePath: string;
-    mapRow?: (raw: any) => T;
+    mapRow?: (raw: TRaw) => T;
   }) {
     const resolvedPath = path.resolve(process.cwd(), filePath);
-    const rawRows = require(resolvedPath) as Array<any>;
-    this.data = mapRow ? rawRows.map(mapRow) : (rawRows as Array<T>);
+    const rawRows = require(resolvedPath) as Array<TRaw>;
+    this.data = mapRow ? rawRows.map(mapRow) : (rawRows as unknown as Array<T>);
   }
 
   find({ uid }: { uid: string }): T | null {
@@ -28,7 +28,7 @@ export class JsonRepository<T extends Model> {
     return this.data;
   }
 
-  findBy(opts: Record<keyof T, any>): Array<T> {
+  findBy(opts: Partial<Record<keyof T, unknown>>): Array<T> {
     const results: Array<T> = [];
     for (const data of this.data) {
       const identical = (Object.keys(opts) as Array<keyof T>).every((key) => {

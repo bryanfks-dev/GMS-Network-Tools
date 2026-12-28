@@ -1,7 +1,7 @@
 import Wifi, { type WifiProps } from "../models/wifi";
 import { JsonRepository } from "./json-repository";
 
-export class WifiRepository extends JsonRepository<Wifi> {
+export class WifiRepository extends JsonRepository<Wifi, WifiProps> {
   constructor() {
     super({
       filePath: "./resources/wifi-table.jsonc",

@@ -57,7 +57,9 @@ export class StormShieldGateway extends PlaywrightGateway {
   }
 
   stopKeepAlive(): void {
-    if (!this.keepAliveTimer) return;
+    if (!this.keepAliveTimer) {
+      return;
+    }
 
     clearInterval(this.keepAliveTimer);
     this.keepAliveTimer = null;
@@ -78,7 +80,9 @@ export class StormShieldGateway extends PlaywrightGateway {
   }
 
   async isLoginPageVisible(): Promise<boolean> {
-    if (!this.page || this.page.isClosed()) return false;
+    if (!this.page || this.page.isClosed()) {
+      return false;
+    }
 
     const passwordInput = this.page.locator('input[type="password"]').first();
     return await passwordInput.isVisible().catch(() => false);
@@ -155,7 +159,9 @@ export class StormShieldGateway extends PlaywrightGateway {
   private async runKeepAliveTick(
     onSessionExpired?: () => Promise<void>,
   ): Promise<void> {
-    if (this.isKeepAliveTickRunning) return;
+    if (this.isKeepAliveTickRunning) {
+      return;
+    }
     if (!this.page || this.page.isClosed()) {
       this.stopKeepAlive();
       return;
@@ -171,7 +177,9 @@ export class StormShieldGateway extends PlaywrightGateway {
       }
 
       const dismissed = await this.dismissInactivityPrompt();
-      if (dismissed) return;
+      if (dismissed) {
+        return;
+      }
 
       await this.simulateUserActivity();
     } catch (error: unknown) {
@@ -187,7 +195,9 @@ export class StormShieldGateway extends PlaywrightGateway {
   }
 
   private async dismissInactivityPrompt(): Promise<boolean> {
-    if (!this.page || this.page.isClosed()) return false;
+    if (!this.page || this.page.isClosed()) {
+      return false;
+    }
 
     const dialogLocator = this.page.locator(
       '[role="dialog"], .x-window, .x-message-box, .modal, .ui-dialog',
@@ -196,10 +206,14 @@ export class StormShieldGateway extends PlaywrightGateway {
     for (let i = 0; i < dialogCount; i++) {
       const dialog = dialogLocator.nth(i);
       const visible = await dialog.isVisible().catch(() => false);
-      if (!visible) continue;
+      if (!visible) {
+        continue;
+      }
 
       const text = (await dialog.innerText().catch(() => "")).trim();
-      if (!SESSION_PROMPT_PATTERN.test(text)) continue;
+      if (!SESSION_PROMPT_PATTERN.test(text)) {
+        continue;
+      }
 
       const confirmButton = dialog
         .locator(
@@ -208,7 +222,9 @@ export class StormShieldGateway extends PlaywrightGateway {
         .filter({ hasText: CONFIRM_BUTTON_PATTERN })
         .first();
       const buttonVisible = await confirmButton.isVisible().catch(() => false);
-      if (!buttonVisible) continue;
+      if (!buttonVisible) {
+        continue;
+      }
 
       await confirmButton.click();
       return true;
@@ -219,14 +235,18 @@ export class StormShieldGateway extends PlaywrightGateway {
       .filter({ hasText: EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN })
       .first();
     const explicitVisible = await explicitButton.isVisible().catch(() => false);
-    if (!explicitVisible) return false;
+    if (!explicitVisible) {
+      return false;
+    }
 
     await explicitButton.click();
     return true;
   }
 
   private async simulateUserActivity(): Promise<void> {
-    if (!this.page || this.page.isClosed()) return;
+    if (!this.page || this.page.isClosed()) {
+      return;
+    }
 
     await this.page.evaluate(`(() => {
       const target = document.body ?? document;
