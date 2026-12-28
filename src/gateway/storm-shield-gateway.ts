@@ -2,25 +2,27 @@ import type { Page } from "playwright";
 import {
   CONFIRM_BUTTON_PATTERN,
   DEFAULT_KEEP_ALIVE_INTERVAL_MS,
-  DEFAULT_MONITOR_INTERVAL_MS,
   EXPLICIT_KEEP_ALIVE_BUTTON_PATTERN,
   SESSION_PROMPT_PATTERN,
 } from "../constants/stormshield";
 import type { PlaywrightDriver } from "../enums/playwright-driver";
-import { parseBandwidthToBps } from "../utils/bandwidth";
+import {
+  extractUploadSpeedFromStreamChunk,
+  type InterfaceUploadSample,
+} from "../utils/stormshield-stream";
 import { PlaywrightGateway } from "./playwright-gateway";
 
-export interface InterfaceUploadSample {
-  readonly uploadBps: number;
-  readonly rawText: string;
-}
+export type { InterfaceUploadSample };
 
 export class StormShieldGateway extends PlaywrightGateway {
   private keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   private isKeepAliveTickRunning = false;
   private keepAliveCursorOffset = 1;
-  private monitorTimer: ReturnType<typeof setInterval> | null = null;
-  private isMonitorTickRunning = false;
+  private monitoredInterfaceName: string | null = null;
+  private onUploadSample:
+    | ((sample: InterfaceUploadSample) => Promise<void> | void)
+    | null = null;
+  private isStreamInterceptorAttached = false;
 
   async open({
     url,
@@ -33,18 +35,21 @@ export class StormShieldGateway extends PlaywrightGateway {
     headless?: boolean;
     windowLayout?: WindowLayout;
   }): Promise<Page> {
-    return await this.openPage({
+    const page = await this.openPage({
       url,
       driver,
       headless,
       ignoreHTTPSErrors: true,
       windowLayout,
     });
+    await this.attachStreamInterceptor(page);
+    return page;
   }
 
   override async close(): Promise<void> {
     this.stopKeepAlive();
     this.stopUploadMonitor();
+    this.isStreamInterceptorAttached = false;
     await super.close();
   }
 
@@ -79,37 +84,27 @@ export class StormShieldGateway extends PlaywrightGateway {
 
   startUploadMonitor({
     interfaceName,
-    intervalMs = DEFAULT_MONITOR_INTERVAL_MS,
     onSample,
   }: {
     interfaceName: string;
-    intervalMs?: number;
     onSample: (sample: InterfaceUploadSample) => Promise<void> | void;
   }): void {
     if (!interfaceName) {
       return;
     }
 
-    this.stopUploadMonitor();
+    this.monitoredInterfaceName = interfaceName;
+    this.onUploadSample = onSample;
 
     const page = this.getActivePage();
     page.once("close", () => {
       this.stopUploadMonitor();
     });
-
-    this.monitorTimer = setInterval(() => {
-      void this.runMonitorTick(interfaceName, onSample);
-    }, intervalMs);
   }
 
   stopUploadMonitor(): void {
-    if (!this.monitorTimer) {
-      return;
-    }
-
-    clearInterval(this.monitorTimer);
-    this.monitorTimer = null;
-    this.isMonitorTickRunning = false;
+    this.monitoredInterfaceName = null;
+    this.onUploadSample = null;
   }
 
   async waitForLoginPage(): Promise<void> {
@@ -311,147 +306,120 @@ export class StormShieldGateway extends PlaywrightGateway {
     })()`);
   }
 
-  async getInterfaceUploadSpeed(
-    interfaceName: string,
-  ): Promise<InterfaceUploadSample | null> {
-    if (!interfaceName || !this.page || this.page.isClosed()) {
-      return null;
+  private async attachStreamInterceptor(page: Page): Promise<void> {
+    if (this.isStreamInterceptorAttached) {
+      return;
     }
 
-    const rawText = await this.page.evaluate<string | null>(`(() => {
-      const targetName = ${JSON.stringify(interfaceName)}.trim().toLowerCase();
-      if (!targetName) {
-        return null;
-      }
+    this.isStreamInterceptorAttached = true;
 
-      const speedRegex = /(\\d+(?:\\.\\d+)?)\\s*(?:bps|b\\/s|bit\\/s|[kmg](?:bps|b\\/s|bit\\/s))/i;
-      const speedGlobalRegex = /(\\d+(?:\\.\\d+)?)\\s*(?:bps|b\\/s|bit\\/s|[kmg](?:bps|b\\/s|bit\\/s))/gi;
-      const uploadLabelRegex = /(?:\\b(?:out|outgoing|upload|tx|sent|up|sortant|emission)\\b|[↑▲])/i;
-
-      const allElements = Array.from(document.querySelectorAll("*"));
-      const matchEl =
-        allElements.find((el) => {
-          if (el.children.length > 0) {
-            return false;
-          }
-          return (el.textContent || "").trim().toLowerCase() === targetName;
-        }) ||
-        allElements.find((el) => {
-          if (el.children.length > 0) {
-            return false;
-          }
-          return (el.textContent || "").trim().toLowerCase().includes(targetName);
-        });
-
-      if (!matchEl) {
-        return null;
-      }
-
-      const row =
-        matchEl.closest("tr, [role='row'], .x-grid-row, .x-grid-item") ||
-        (() => {
-          let current = matchEl.parentElement;
-          while (current && current !== document.body) {
-            if (speedRegex.test(current.innerText || "")) {
-              return current;
-            }
-            current = current.parentElement;
-          }
-          return null;
-        })();
-
-      if (!row) {
-        return null;
-      }
-
-      const table = row.closest("table, [role='grid'], .x-grid");
-      if (table) {
-        const headers = Array.from(
-          table.querySelectorAll("thead th, [role='columnheader'], .x-column-header"),
-        );
-        const uploadHeaderIndex = headers.findIndex((header) =>
-          uploadLabelRegex.test((header.textContent || "").trim()),
-        );
-        if (uploadHeaderIndex >= 0) {
-          const cells = Array.from(
-            row.querySelectorAll("td, [role='gridcell'], .x-grid-cell"),
-          );
-          const targetCell = cells[uploadHeaderIndex];
-          if (targetCell) {
-            const cellMatch = speedRegex.exec(targetCell.innerText || "");
-            if (cellMatch) {
-              return cellMatch[0];
-            }
-          }
+    page.on("websocket", (ws) => {
+      ws.on("framereceived", ({ payload }) => {
+        if (typeof payload !== "string") {
+          return;
         }
-      }
-
-      const labeledElement = Array.from(row.querySelectorAll("*")).find((el) => {
-        const text = (el.innerText || "").trim();
-        return uploadLabelRegex.test(text) && speedRegex.test(text);
+        void this.handleStreamChunk(payload);
       });
-      if (labeledElement) {
-        const labeledMatch = speedRegex.exec(labeledElement.innerText || "");
-        if (labeledMatch) {
-          return labeledMatch[0];
+    });
+
+    await page.exposeFunction(
+      "__onStormshieldStreamData",
+      (chunk: string) => {
+        void this.handleStreamChunk(chunk);
+      },
+    );
+
+    await page.addInitScript(`(() => {
+      if (window.__stormshieldStreamHooked) {
+        return;
+      }
+      window.__stormshieldStreamHooked = true;
+
+      const forwardChunk = (chunk) => {
+        if (!chunk || typeof window.__onStormshieldStreamData !== "function") {
+          return;
         }
+        try {
+          window.__onStormshieldStreamData(String(chunk));
+        } catch {}
+      };
+
+      const originalFetch = window.fetch;
+      if (typeof originalFetch === "function") {
+        window.fetch = async (...args) => {
+          const response = await originalFetch(...args);
+          try {
+            const clone = response.clone();
+            if (clone.body) {
+              const reader = clone.body.getReader();
+              const decoder = new TextDecoder();
+              (async () => {
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) {
+                    break;
+                  }
+                  forwardChunk(decoder.decode(value, { stream: true }));
+                }
+              })().catch(() => {});
+            }
+          } catch {}
+          return response;
+        };
       }
 
-      const matches = (row.innerText || "").match(speedGlobalRegex);
-      if (!matches || matches.length === 0) {
-        return null;
+      const OriginalEventSource = window.EventSource;
+      if (typeof OriginalEventSource === "function") {
+        window.EventSource = function (...args) {
+          const es = new OriginalEventSource(...args);
+          es.addEventListener("message", (event) => {
+            forwardChunk(event.data);
+          });
+          return es;
+        };
+        window.EventSource.prototype = OriginalEventSource.prototype;
       }
-      if (matches.length >= 2) {
-        return matches[1] || null;
-      }
-      return matches[0] || null;
+
+      const originalSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (...args) {
+        let lastIndex = 0;
+        const readDelta = () => {
+          try {
+            if (typeof this.responseText !== "string") {
+              return;
+            }
+            if (this.responseText.length > lastIndex) {
+              const delta = this.responseText.slice(lastIndex);
+              lastIndex = this.responseText.length;
+              forwardChunk(delta);
+            }
+          } catch {}
+        };
+        this.addEventListener("progress", readDelta);
+        this.addEventListener("load", readDelta);
+        return originalSend.apply(this, args);
+      };
     })()`);
-
-    if (!rawText) {
-      return null;
-    }
-
-    const uploadBps = parseBandwidthToBps(rawText);
-    if (uploadBps === null) {
-      return null;
-    }
-
-    return { uploadBps, rawText };
   }
 
-  private async runMonitorTick(
-    interfaceName: string,
-    onSample: (sample: InterfaceUploadSample) => Promise<void> | void,
-  ): Promise<void> {
-    if (this.isMonitorTickRunning) {
-      return;
-    }
-    if (!this.page || this.page.isClosed()) {
-      this.stopUploadMonitor();
+  private async handleStreamChunk(chunk: string): Promise<void> {
+    if (!this.monitoredInterfaceName || !this.onUploadSample) {
       return;
     }
 
-    this.isMonitorTickRunning = true;
+    const sample = extractUploadSpeedFromStreamChunk(
+      chunk,
+      this.monitoredInterfaceName,
+    );
+    if (!sample) {
+      return;
+    }
+
     try {
-      if (await this.isLoginPageVisible()) {
-        return;
-      }
-
-      const sample = await this.getInterfaceUploadSpeed(interfaceName);
-      if (!sample) {
-        return;
-      }
-
-      await onSample(sample);
+      await this.onUploadSample(sample);
     } catch (error: unknown) {
-      if (this.isPageClosedError(error)) {
-        this.stopUploadMonitor();
-        return;
-      }
       const message = error instanceof Error ? error.message : String(error);
       console.warn(`Stormshield upload monitor warning: ${message}`);
-    } finally {
-      this.isMonitorTickRunning = false;
     }
   }
 

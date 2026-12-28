@@ -1,8 +1,5 @@
 import config from "../config";
-import {
-  ALERT_COOLDOWN_MS,
-  DEFAULT_MONITOR_INTERVAL_MS,
-} from "../constants/stormshield";
+import { ALERT_COOLDOWN_MS } from "../constants/stormshield";
 import { AppMode } from "../enums/app-mode";
 import { AlertGateway } from "../gateway/alert-gateway";
 import { StormShieldGateway } from "../gateway/storm-shield-gateway";
@@ -75,7 +72,6 @@ export class StormshieldService {
 
     this.stormShieldGateway.startUploadMonitor({
       interfaceName: mainISP,
-      intervalMs: DEFAULT_MONITOR_INTERVAL_MS,
       onSample: async ({ uploadBps }) => {
         if (uploadBps <= thresholdBps) {
           const now = Date.now();
