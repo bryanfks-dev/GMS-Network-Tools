@@ -33,10 +33,12 @@ export class StormshieldService {
 
     await this.stormShieldGateway.bringToFront();
 
-    this.startUploadThresholdMonitor(
-      stormshield.props.$name,
-      stormshield.props.mainISP,
-    );
+    if (config.Mode?.toLowerCase() === AppMode.WATCH) {
+      this.startUploadThresholdMonitor(
+        stormshield.props.$name,
+        stormshield.props.mainISP,
+      );
+    }
 
     if (!opts?.keepAlive) {
       return;
@@ -66,7 +68,6 @@ export class StormshieldService {
       return;
     }
 
-    const isAlertMode = config.Mode?.toLowerCase() !== AppMode.WATCH;
     let isBelowThreshold = false;
     let lastAlertAt = 0;
 
@@ -85,15 +86,10 @@ export class StormshieldService {
 
           lastAlertAt = now;
           const message = `${siteName} (${mainISP}) upload speed ${formatBps(uploadBps)} is at or below minimum threshold ${formatBps(thresholdBps)}.`;
-          if (isAlertMode) {
-            await this.alertGateway.notify({
-              title: "Stormshield Upload Alert",
-              message,
-            });
-            return;
-          }
-
-          console.warn(`[WATCH] ${message}`);
+          await this.alertGateway.notify({
+            title: "Stormshield Upload Alert",
+            message,
+          });
           return;
         }
 
